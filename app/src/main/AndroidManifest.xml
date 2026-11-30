@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- DND（サイレントモード）および完全ミュートの切り替えに必須の権限 -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <!-- 切り替え完了時の触覚フィードバック用権限 -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- 画面点灯時の Toast 通知抑制を防ぐための通知権限（Android 13 以降） -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 放置後のプロセス凍結・コールドスタート遅延を防ぐためのバッテリー最適化除外リクエスト権限 -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:supportsRtl="true">
+
+        <!-- アクションキー割り当て用の透明・即時終了トグルアクティビティ -->
+        <activity
+            android:name=".ToggleActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/launcher_toggle_label"
+            android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.SwitchMute.NoDisplay"
+            android:turnScreenOn="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 権限付与・動作テスト・設定・診断ログ確認用アクティビティ -->
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="true"
+            android:label="@string/launcher_settings_label"
+            android:theme="@style/Theme.SwitchMute.Settings">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+    </application>
+
+</manifest>

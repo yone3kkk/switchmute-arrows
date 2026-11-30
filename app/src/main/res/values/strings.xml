@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- アプリ・ランチャー表示名 -->
+    <string name="app_name">SwitchMute</string>
+    <string name="launcher_toggle_label">SwitchMute</string>
+    <string name="launcher_settings_label">SwitchMute 設定</string>
+
+    <!-- 通知・フィードバックメッセージ -->
+    <string name="dnd_permission_required_toast">ミュート切替には「通知を鳴らさない」権限が必要です。設定画面を開きます。</string>
+    <string name="switch_failed_toast">マナーモードの切り替えに失敗しました。</string>
+</resources>

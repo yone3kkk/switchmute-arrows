@@ -1,0 +1,44 @@
+# Gradle 関連ファイル / Gradle files
+.gradle/
+build/
+app/build/
+*/build/
+
+# ローカル環境設定（SDKパス等） / Local configuration (SDK paths, etc.)
+local.properties
+
+# Android Studio / IntelliJ IDEA 生成ファイル / IDE files
+.idea/
+*.iml
+.navigation/
+captures/
+.externalNativeBuild/
+.cxx/
+.kotlin/
+
+# ビルド成果物・パッケージ / Built application files
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+
+# キーストア（署名鍵を誤ってコミットしないため） / Keystore files
+*.jks
+*.keystore
+
+# 署名用キーストア設定 / Signing keystore config
+keystore/
+keystore.properties
+
+# OS 生成ファイル / OS generated files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ログ・一時ファイル / Logs and temporary files
+*.log
+*.tmp
+
+# ローカル作業メモ（リモートリポジトリへ含めない） / Local working notes
+diff.md

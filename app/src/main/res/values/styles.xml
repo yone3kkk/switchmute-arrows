@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 画面描画なしで即時終了するための透明テーマ -->
+    <style name="Theme.SwitchMute.NoDisplay" parent="@android:style/Theme.NoDisplay">
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+
+    <!-- OS標準のライト/ダークに追従する設定画面用テーマ -->
+    <style name="Theme.SwitchMute.Settings" parent="@android:style/Theme.DeviceDefault.DayNight" />
+</resources>
