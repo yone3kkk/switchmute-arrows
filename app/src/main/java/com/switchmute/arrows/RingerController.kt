@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
 import android.os.PowerManager
@@ -22,6 +23,16 @@ import java.time.format.DateTimeFormatter
  */
 object RingerController {
     const val TAG = "SwitchMuteArrows"
+    private const val ANDROID_16_API_LEVEL = 36
+    private val EXTERNAL_AUDIO_DEVICE_TYPES = setOf(
+        AudioDeviceInfo.TYPE_WIRED_HEADSET,
+        AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+        AudioDeviceInfo.TYPE_USB_HEADSET,
+        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+        AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+        AudioDeviceInfo.TYPE_BLE_HEADSET,
+        AudioDeviceInfo.TYPE_HEARING_AID
+    )
     private val LOG_TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm:ss.SSS")
     private var currentToast: Toast? = null
 
@@ -167,7 +178,8 @@ object RingerController {
         } else {
             false
         }
-        val needsNotificationManager = diagnosticLogEnabled || touchesSilentMode
+        val needsNotificationManager =
+            diagnosticLogEnabled || touchesSilentMode || prefs.WasDndActivatedBySilent()
         val notificationManager = if (needsNotificationManager) {
             context.getSystemService(NotificationManager::class.java)
         } else {
@@ -240,7 +252,8 @@ object RingerController {
                 notificationManager = notificationManager,
                 previousMode = previousMode,
                 targetMode = targetMode,
-                dndFilterBefore = dndFilterBefore
+                dndFilterBefore = dndFilterBefore,
+                prefs = prefs
             )
             val actualMode = outcome.actualMode
             val succeeded = actualMode == targetMode
@@ -372,8 +385,8 @@ object RingerController {
     }
 
     /**
-     * AOSP ZenModeHelper の仕様（バイブからの SILENT 切替で DND が有効化される挙動）を回避しつつ
-     * リンガーモードを安全に適用し、確定した実モードと補足メモを返す。
+     * Android バージョンごとの ZenModeHelper 仕様差（Android 15 以前の純粋ミュート対策と
+     * Android 16 以降の DND 連動ミュート・解除時 DND 自動 OFF）を踏まえてリンガーモードを安全に適用する。
      */
     private fun SetRingerModeSafely(
         context: Context,
@@ -381,11 +394,24 @@ object RingerController {
         notificationManager: NotificationManager?,
         previousMode: RingerModeType,
         targetMode: RingerModeType,
-        dndFilterBefore: Int
+        dndFilterBefore: Int,
+        prefs: AppPreferences
     ): ApplyRingerOutcome {
         if (targetMode != RingerModeType.SILENT) {
             audioManager.ringerMode = targetMode.audioManagerMode
-            return ApplyRingerOutcome(actualMode = GetCurrentMode(context), note = "OK")
+            val actualMode = GetCurrentMode(context)
+            if (prefs.WasDndActivatedBySilent()) {
+                // ミュート切替で有効化した DND が解除後も残っていれば確実にオフへ戻す
+                if (previousMode == RingerModeType.SILENT &&
+                    actualMode != RingerModeType.SILENT &&
+                    notificationManager != null &&
+                    notificationManager.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
+                ) {
+                    notificationManager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+                }
+                prefs.SetDndActivatedBySilent(false)
+            }
+            return ApplyRingerOutcome(actualMode = actualMode, note = "OK")
         }
 
         val wasZenOff = dndFilterBefore == NotificationManager.INTERRUPTION_FILTER_ALL
@@ -395,7 +421,16 @@ object RingerController {
         }
         audioManager.ringerMode = AudioManager.RINGER_MODE_SILENT
 
-        // 元々 DND オフだった場合は強制有効化された DND フィルタを解除して純粋ミュートに戻す
+        // Android 16 (API 36) 以降は setInterruptionFilter(ALL) で非同期に NORMAL へ戻されるため DND 連動ミュートを維持する
+        if (Build.VERSION.SDK_INT >= ANDROID_16_API_LEVEL) {
+            prefs.SetDndActivatedBySilent(wasZenOff)
+            return ApplyRingerOutcome(
+                actualMode = GetCurrentMode(context),
+                note = "OK (Android 16 DND連動)"
+            )
+        }
+
+        // Android 15 以下では元々 DND オフだった場合の強制 DND フィルタを解除して純粋ミュートに戻す
         if (wasZenOff && notificationManager != null) {
             notificationManager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
         }
@@ -404,16 +439,31 @@ object RingerController {
         // 万一 DND 解除によって SILENT から戻った場合のみ従来の DND 連動 SILENT へフォールバックする
         if (actualAfterSilent != RingerModeType.SILENT) {
             audioManager.ringerMode = AudioManager.RINGER_MODE_SILENT
+            prefs.SetDndActivatedBySilent(wasZenOff)
             return ApplyRingerOutcome(
                 actualMode = GetCurrentMode(context),
                 note = "fallback: DND連動SILENT"
             )
         }
+        prefs.SetDndActivatedBySilent(false)
         return ApplyRingerOutcome(actualMode = actualAfterSilent, note = "OK")
     }
 
     /**
-     * 設定が有効な場合のみ、ミュート突入時にメディア音量を 0 へ落とし、解除時に元の音量へ戻す。
+     * 現在のメディア出力経路が外部オーディオ機器（イヤホン・Bluetooth等）かスピーカーかを判定する。
+     */
+    private fun DetectMediaOutputRoute(audioManager: AudioManager): MediaOutputRoute {
+        val hasExternalAudio = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            .any { it.type in EXTERNAL_AUDIO_DEVICE_TYPES }
+        return if (hasExternalAudio) {
+            MediaOutputRoute.EXTERNAL_AUDIO
+        } else {
+            MediaOutputRoute.SPEAKER
+        }
+    }
+
+    /**
+     * 設定が有効な場合のみ、出力経路を確認したうえでメディア音量の連動ミュート・復元を実行する。
      */
     private fun SyncMediaVolumeIfEnabled(
         audioManager: AudioManager,
@@ -427,29 +477,40 @@ object RingerController {
         val currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
         val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
         val savedVolume = prefs.GetSavedMediaVolume()
+        val currentOutputRoute = DetectMediaOutputRoute(audioManager)
+        val savedOutputRoute = prefs.GetSavedMediaOutputRoute()
+        val skipOnExternalAudio = prefs.IsSkipMediaMuteOnExternalAudioEnabled()
 
         return when (
             val action = MediaVolumeSyncLogic.ResolveAction(
                 targetMode = targetMode,
                 currentMediaVolume = currentVolume,
                 savedMediaVolume = savedVolume,
-                maxMediaVolume = maxVolume
+                maxMediaVolume = maxVolume,
+                currentOutputRoute = currentOutputRoute,
+                savedOutputRoute = savedOutputRoute,
+                skipWhenExternalAudioConnected = skipOnExternalAudio
             )
         ) {
             is MediaVolumeAction.MuteAndSave -> {
-                prefs.SetSavedMediaVolume(action.volumeToSave)
+                prefs.SetSavedMediaVolume(action.volumeToSave, action.outputRouteToSave)
                 audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0)
-                "media=${action.volumeToSave}->0"
+                "media(${action.outputRouteToSave.prefValue})=${action.volumeToSave}->0"
             }
             is MediaVolumeAction.RestoreAndClear -> {
                 audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, action.volumeToRestore, 0)
                 prefs.ClearSavedMediaVolume()
-                "media=0->${action.volumeToRestore}"
+                "media(${currentOutputRoute.prefValue})=0->${action.volumeToRestore}"
             }
             MediaVolumeAction.ClearSavedOnly -> {
                 prefs.ClearSavedMediaVolume()
                 "media=manual($currentVolume)"
             }
+            MediaVolumeAction.SkipRouteMismatchAndClear -> {
+                prefs.ClearSavedMediaVolume()
+                "media=skip_route(${savedOutputRoute?.prefValue ?: "unknown"}->${currentOutputRoute.prefValue})"
+            }
+            MediaVolumeAction.SkippedExternalAudio -> "media=skip_ext"
             MediaVolumeAction.NoOp -> ""
         }
     }

@@ -22,8 +22,8 @@ android {
         minSdk = 31
         // Android 15 (targetSdk 35) の MODES_API 制限により setInterruptionFilter がグローバル manualRule を解除できないため 34 に設定する
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     signingConfigs {

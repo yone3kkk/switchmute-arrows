@@ -37,6 +37,7 @@ class SettingsActivity : Activity() {
     private lateinit var batteryOptimizationTextView: TextView
     private lateinit var batteryOptimizationButton: Button
     private lateinit var silentMicroVibeSwitch: Switch
+    private lateinit var skipMediaMuteOnExternalAudioSwitch: Switch
     private lateinit var diagnosticLogsTextView: TextView
     private var hasRequestedNotificationPermission = false
 
@@ -271,14 +272,25 @@ class SettingsActivity : Activity() {
             }
         )
 
+        val syncMediaMuteEnabled = prefs.IsSyncMediaMuteEnabled()
         card.addView(
             CreateLabeledSwitch(
                 label = "ミュート時にメディア音量（動画・ゲーム）も自動で0にし、解除時に戻す",
-                initialValue = prefs.IsSyncMediaMuteEnabled()
+                initialValue = syncMediaMuteEnabled
             ) { checked ->
                 prefs.SetSyncMediaMuteEnabled(checked)
+                UpdateSkipMediaMuteSwitchState(checked)
             }
         )
+
+        skipMediaMuteOnExternalAudioSwitch = CreateLabeledSwitch(
+            label = "イヤホン・Bluetooth接続中はメディア音量連動をスキップする",
+            initialValue = prefs.IsSkipMediaMuteOnExternalAudioEnabled()
+        ) { checked ->
+            prefs.SetSkipMediaMuteOnExternalAudioEnabled(checked)
+        }
+        UpdateSkipMediaMuteSwitchState(syncMediaMuteEnabled)
+        card.addView(skipMediaMuteOnExternalAudioSwitch)
     }
 
     /**
@@ -582,6 +594,14 @@ class SettingsActivity : Activity() {
     private fun UpdateSilentMicroVibeSwitchState(enabled: Boolean) {
         silentMicroVibeSwitch.isEnabled = enabled
         silentMicroVibeSwitch.alpha = if (enabled) 1.0f else 0.5f
+    }
+
+    /**
+     * 親のメディア音量連動設定に応じて外部オーディオスキップスイッチの操作可否を切り替える。
+     */
+    private fun UpdateSkipMediaMuteSwitchState(enabled: Boolean) {
+        skipMediaMuteOnExternalAudioSwitch.isEnabled = enabled
+        skipMediaMuteOnExternalAudioSwitch.alpha = if (enabled) 1.0f else 0.5f
     }
 
     /**
