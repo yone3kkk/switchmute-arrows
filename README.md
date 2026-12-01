@@ -8,19 +8,22 @@ FCNT **arrows Alpha（M08 / Android 15）** の左側面にある物理「アク
 
 ## 主な特徴
 
-- **常駐なし・超軽量（Release APK 約 58.5 KB）**: AndroidX や外部ライブラリ依存ゼロ、純粋な Android SDK のみで構成。待機中のバックグラウンドサービスや定期実行を持たず、バッテリー消費を実質ゼロに抑えています。
+- **常駐なし・超軽量（Release APK 約 61 KB）**: AndroidX や外部ライブラリ依存ゼロ、純粋な Android SDK のみで構成。待機中のバックグラウンドサービスや定期実行を持たず、バッテリー消費を実質ゼロに抑えています。
 - **画面消灯スリープ中・ロック中も即座に動作**: `Theme.NoDisplay` + `showWhenLocked="true"` + `turnScreenOn="false"` により、画面を点けずにポケットの中でも切り替えと触覚フィードバックを実行できます。
-- **DND 誤爆なしの純粋ミュート**: Android 15 / AOSP の `ZenModeHelper` 仕様（バイブから直接ミュートへ移るとおやすみ時間（DND）が有効化される挙動）を回避し、DND をオフのまま端末標準と同等のミュートへ切り替えます。
+- **Android 15 / 16 それぞれに最適化されたミュート制御**:
+  - **Android 15 以下**: `ZenModeHelper` 対策により、おやすみ時間（DND）をオンにせず端末標準と同等の「純粋ミュート」へ切り替えます。
+  - **Android 16 以降**: Android 16 の `ZenModeHelper` 仕様変更（DND 解除による非同期 `NORMAL` 差し戻し）を回避するため **DND 連動ミュート** を採用し、バイブや通常へ戻すと DND も自動で OFF になります（通知バナーや例外着信の挙動を変えたい場合は、端末の「設定 → サイレントモード」側で調整可能です）。
 - **5 種類のトグル巡回パターン**:
   - 通常 → バイブ → ミュート（3段階・既定値）
   - 通常 → ミュート → バイブ（3段階・逆順）
   - 通常 ↔ バイブ（2段階）
   - バイブ ↔ ミュート（2段階）
   - 通常 ↔ ミュート（2段階）
-- **状態判別フィードバック & メディア音量連動**:
+- **状態判別フィードバック & 出力経路対応メディア音量連動**:
   - モードごとに異なる触覚バイブ（通常: 短い2回、バイブ: しっかり1回、ミュート: なし／設定で極短 20ms）
   - 画面点灯中の即時差し替え Toast 表示
   - ミュート時に動画・ゲームのメディア音量も自動で 0 にし、解除時に元の音量へ戻す連動オプション（既定 OFF）
+  - **イヤホン・Bluetooth 接続時の保護（既定 ON）**: 外部オーディオ機器接続中はメディア音量連動をスキップでき、さらにスピーカー⇄イヤホン切り替え時の誤復元（爆音事故）も自動で防止します
 - **日常運用向けの省負荷設計**:
   - 長時間放置後の凍結解除による初回遅延を抑えるバッテリー最適化除外（「制限なし」）の案内導線を搭載
   - 起動診断ログは既定 OFF のため、通常運用時はボタン押下ごとのストレージ書き込みを発生させません
@@ -29,7 +32,7 @@ FCNT **arrows Alpha（M08 / Android 15）** の左側面にある物理「アク
 
 ## インストール・初期設定手順
 
-1. **[GitHub Releases](https://github.com/yone3kkk/switchmute-arrows/releases)** から最新版の APK（`SwitchMute-Arrows-v1.0.0.apk`）をダウンロードし、端末へインストールします。
+1. **[GitHub Releases](https://github.com/yone3kkk/switchmute-arrows/releases)** から最新版の APK（`SwitchMute-Arrows-v*.apk`）をダウンロードし、端末へインストールします。
 2. アプリ一覧から **`SwitchMute 設定`** を開き、セクション「1. 現在の状態と権限」から以下を設定します。
    - **「通知を鳴らさない」（DND）アクセス権限**: 許可（完全ミュート／解除の切り替えに**必須**）
    - **通知権限**: 許可（画面点灯時の Toast 表示抑止を防ぐため推奨）
@@ -95,7 +98,7 @@ keyPassword=<鍵のパスワード>
 ## 技術仕様・補足
 
 - **`targetSdk = 34` を意図的に採用**: Android 15（`targetSdk = 35`）の `MODES_API` 仕様変更により、`NotificationManager.setInterruptionFilter()` が `AutomaticZenRule` 操作へリダイレクトされ、`AudioManager.setRingerMode(RINGER_MODE_SILENT)` が生成したグローバル `manualRule` を解除できなくなるため、`targetSdk = 34` に設定しています。
-- 動作検証は **FCNT arrows Alpha（M08 / Android 15）** にて行っています。
+- 動作検証は **FCNT arrows Alpha（M08 / Android 15 および Android 16）** にて行っています。
 
 ---
 

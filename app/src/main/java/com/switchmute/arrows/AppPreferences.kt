@@ -83,6 +83,20 @@ class AppPreferences(context: Context) {
     }
 
     /**
+     * イヤホン・Bluetooth等の外部オーディオ接続中はメディア音量連動をスキップするかを取得する（既定: 有効）。
+     */
+    fun IsSkipMediaMuteOnExternalAudioEnabled(): Boolean {
+        return sharedPreferences.getBoolean(KEY_SKIP_MEDIA_MUTE_ON_EXTERNAL_AUDIO, true)
+    }
+
+    /**
+     * 外部オーディオ接続時のメディア音量連動スキップ設定を保存する。
+     */
+    fun SetSkipMediaMuteOnExternalAudioEnabled(enabled: Boolean) {
+        sharedPreferences.edit().putBoolean(KEY_SKIP_MEDIA_MUTE_ON_EXTERNAL_AUDIO, enabled).apply()
+    }
+
+    /**
      * 起動診断ログを端末へ記録するかを取得する（既定: 無効）。
      */
     fun IsDiagnosticLogEnabled(): Boolean {
@@ -104,17 +118,45 @@ class AppPreferences(context: Context) {
     }
 
     /**
-     * ミュート前のメディア音量を保存する。
+     * ミュート前に退避したメディア音量の出力経路を取得する（旧版データや未保存時は null）。
      */
-    fun SetSavedMediaVolume(volume: Int) {
-        sharedPreferences.edit().putInt(KEY_SAVED_MEDIA_VOLUME, volume).apply()
+    fun GetSavedMediaOutputRoute(): MediaOutputRoute? {
+        val rawValue = sharedPreferences.getString(KEY_SAVED_MEDIA_OUTPUT_ROUTE, null)
+        return MediaOutputRoute.FromPrefValue(rawValue)
     }
 
     /**
-     * 退避していたメディア音量を消去する。
+     * ミュート前のメディア音量と出力経路を同時に保存する。
+     */
+    fun SetSavedMediaVolume(volume: Int, outputRoute: MediaOutputRoute) {
+        sharedPreferences.edit()
+            .putInt(KEY_SAVED_MEDIA_VOLUME, volume)
+            .putString(KEY_SAVED_MEDIA_OUTPUT_ROUTE, outputRoute.prefValue)
+            .apply()
+    }
+
+    /**
+     * 退避していたメディア音量と出力経路を消去する。
      */
     fun ClearSavedMediaVolume() {
-        sharedPreferences.edit().remove(KEY_SAVED_MEDIA_VOLUME).apply()
+        sharedPreferences.edit()
+            .remove(KEY_SAVED_MEDIA_VOLUME)
+            .remove(KEY_SAVED_MEDIA_OUTPUT_ROUTE)
+            .apply()
+    }
+
+    /**
+     * ミュート切替に伴って本アプリが DND を有効化した状態かを返す（解除時に DND を自動 OFF するため）。
+     */
+    fun WasDndActivatedBySilent(): Boolean {
+        return sharedPreferences.getBoolean(KEY_DND_ACTIVATED_BY_SILENT, false)
+    }
+
+    /**
+     * ミュート切替に伴う DND 有効化フラグを保存する。
+     */
+    fun SetDndActivatedBySilent(activated: Boolean) {
+        sharedPreferences.edit().putBoolean(KEY_DND_ACTIVATED_BY_SILENT, activated).apply()
     }
 
     /**
@@ -157,8 +199,11 @@ class AppPreferences(context: Context) {
         private const val KEY_SILENT_MICRO_VIBE_ENABLED = "silent_micro_vibe_enabled"
         private const val KEY_TOAST_ENABLED = "toast_enabled"
         private const val KEY_SYNC_MEDIA_MUTE_ENABLED = "sync_media_mute_enabled"
+        private const val KEY_SKIP_MEDIA_MUTE_ON_EXTERNAL_AUDIO = "skip_media_mute_on_external_audio"
         private const val KEY_DIAGNOSTIC_LOG_ENABLED = "diagnostic_log_enabled"
         private const val KEY_SAVED_MEDIA_VOLUME = "saved_media_volume"
+        private const val KEY_SAVED_MEDIA_OUTPUT_ROUTE = "saved_media_output_route"
+        private const val KEY_DND_ACTIVATED_BY_SILENT = "dnd_activated_by_silent"
         private const val KEY_DIAGNOSTIC_LOGS = "diagnostic_logs"
         private const val MAX_DIAGNOSTIC_LOGS = 15
         const val NO_SAVED_MEDIA_VOLUME = -1
