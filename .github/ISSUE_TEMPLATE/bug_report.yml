@@ -1,0 +1,59 @@
+name: "バグ報告"
+description: "動作不良や想定外の挙動を報告します"
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: "発生した現象"
+      description: "何が起きているか、簡潔に書いてください。"
+      placeholder: "例: Bluetoothイヤホン接続時にモード切替ができず、音量だけ0になる"
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: "再現手順"
+      description: "問題を再現するための手順を順に記載してください。"
+      placeholder: |
+        1. 現在のモードを「通常（音あり）」にする
+        2. Bluetoothイヤホンを接続する
+        3. 左側面のアクションキーを1回押す
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: "期待する動作"
+      description: "本来どう動くべきか記載してください。"
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: "利用環境（端末・OS・アプリバージョン）"
+      description: "SwitchMute 設定画面ヘッダに表示されるバージョンもあわせて記載してください。"
+      placeholder: "例: arrows Alpha (M08) / Android 16 / SwitchMute v1.1.0"
+    validations:
+      required: true
+
+  - type: textarea
+    id: settings
+    attributes:
+      label: "アプリ内の設定状況"
+      description: "トグル巡回パターンや、メディア音量連動・イヤホン接続時スキップなどの ON/OFF を記載してください。"
+      placeholder: "例: 巡回パターン=通常↔ミュート、メディア音量連動=ON、イヤホン接続時スキップ=ON"
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: "起動診断ログ・補足"
+      description: "「SwitchMute 設定」→「6. 起動診断ログを記録する」を一時的に ON にして再現させたログがあれば貼り付けてください。"
+      render: text
+    validations:
+      required: false
